@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { DataSource } from './dataSource';
 import { GitFileStatus } from './types';
-import { UNCOMMITTED, getPathFromStr, showErrorMessage } from './utils';
+import { UNCOMMITTED, getPathFromStr, localize, showErrorMessage } from './utils';
 import { Disposable, toDisposable } from './utils/disposable';
 
 export const enum DiffSide {
@@ -65,7 +65,7 @@ export class DiffDocProvider extends Disposable implements vscode.TextDocumentCo
 				return document.value;
 			},
 			(errorMessage) => {
-				showErrorMessage('Unable to retrieve file: ' + errorMessage);
+				showErrorMessage(localize('Unable to retrieve file: ', '无法获取文件：') + errorMessage);
 				return '';
 			}
 		);

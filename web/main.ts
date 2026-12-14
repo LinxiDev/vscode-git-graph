@@ -75,6 +75,8 @@ class GitGraphView {
 		this.footerElem = document.getElementById('footer')!;
 		this.scrollShadowElem = <HTMLInputElement>document.getElementById('scrollShadow')!;
 
+		this.updateControlsHeight();
+
 		viewElem.focus();
 
 		this.graph = new Graph('commitGraph', viewElem, this.config.graph, this.config.mute);
@@ -110,6 +112,7 @@ class GitGraphView {
 
 		alterClass(document.body, CLASS_BRANCH_LABELS_ALIGNED_TO_GRAPH, this.config.referenceLabels.branchLabelsAlignedToGraph);
 		alterClass(document.body, CLASS_TAG_LABELS_RIGHT_ALIGNED, this.config.referenceLabels.tagLabelsOnRight);
+		alterClass(document.body, 'densityCompact', this.config.density === GG.GraphDensity.Compact);
 
 		this.observeWindowSizeChanges();
 		this.observeWebviewStyleChanges();
@@ -147,6 +150,7 @@ class GitGraphView {
 
 		const fetchBtn = document.getElementById('fetchBtn')!, findBtn = document.getElementById('findBtn')!, settingsBtn = document.getElementById('settingsBtn')!, terminalBtn = document.getElementById('terminalBtn')!;
 		fetchBtn.title = 'Fetch' + (this.config.fetchAndPrune ? ' & Prune' : '') + ' from Remote(s)';
+		fetchBtn.setAttribute('aria-label', fetchBtn.title);
 		fetchBtn.innerHTML = SVG_ICONS.download;
 		fetchBtn.addEventListener('click', () => this.fetchFromRemotesAction());
 		findBtn.innerHTML = SVG_ICONS.search;
@@ -477,11 +481,19 @@ class GitGraphView {
 			if (refreshState.inProgress && refreshState.loadCommitsRefreshId === msg.refreshId) {
 				this.loadCommits(msg.commits, msg.head, msg.tags, msg.moreCommitsAvailable, msg.onlyFollowFirstParent);
 			}
+		} else if (this.gitBranches.length === 0 && msg.error.indexOf('bad revision \'HEAD\'') > -1) {
+			// The repository doesn't have any commits yet, so display an empty state instead of an error dialog
+			this.clearCommits();
+			this.currentRepoRefreshState.inProgress = false;
+			this.loadViewTo = null;
+			this.renderRefreshButton();
+			this.tableElem.innerHTML = generateEmptyStateHtml('There are no commits in this repository.');
+			const emptyStateRefreshBtn = document.getElementById('emptyStateRefresh');
+			if (emptyStateRefreshBtn !== null) {
+				emptyStateRefreshBtn.addEventListener('click', () => this.refresh(true));
+			}
 		} else {
-			const error = this.gitBranches.length === 0 && msg.error.indexOf('bad revision \'HEAD\'') > -1
-				? 'There are no commits in this repository.'
-				: msg.error;
-			this.displayLoadDataError('Unable to load Commits', error);
+			this.displayLoadDataError('Unable to load Commits', msg.error);
 		}
 	}
 
@@ -533,7 +545,12 @@ class GitGraphView {
 			options.push({ name: 'Glob: ' + this.config.customBranchGlobPatterns[i].name, value: this.config.customBranchGlobPatterns[i].glob });
 		}
 		for (let i = 0; i < this.gitBranches.length; i++) {
-			options.push({ name: this.gitBranches[i].indexOf('remotes/') === 0 ? this.gitBranches[i].substring(8) : this.gitBranches[i], value: this.gitBranches[i] });
+			const isRemote = this.gitBranches[i].indexOf('remotes/') === 0;
+			options.push({
+				name: isRemote ? this.gitBranches[i].substring(8) : this.gitBranches[i],
+				value: this.gitBranches[i],
+				hint: isRemote ? (isChineseLanguage() ? '远程' : 'remote') : undefined
+			});
 		}
 		return options;
 	}
@@ -641,7 +658,7 @@ class GitGraphView {
 
 		this.renderRefreshButton();
 		if (this.commits.length === 0) {
-			this.tableElem.innerHTML = '<h2 id="loadingHeader">' + SVG_ICONS.loading + 'Loading ...</h2>';
+			this.tableElem.innerHTML = generateLoadingSkeletonHtml(this.getNumColumns());
 		}
 
 		if (skipRepoInfo) {
@@ -778,8 +795,17 @@ class GitGraphView {
 	/* Renderers */
 
 	private render() {
+		this.updateControlsHeight();
 		this.renderTable();
 		this.renderGraph();
+	}
+
+	/**
+	 * Update the CSS variable used by the sticky table header, so that the header is always positioned directly
+	 * beneath the (possibly wrapped) controls bar.
+	 */
+	private updateControlsHeight() {
+		document.documentElement.style.setProperty('--git-graph-controls-height', this.controlsElem.clientHeight + 'px');
 	}
 
 	private renderGraph() {
@@ -818,15 +844,18 @@ class GitGraphView {
 			markdown: this.config.markdown
 		});
 
-		let html = '<tr id="tableColHeaders"><th id="tableHeaderGraphCol" class="tableColHeader" data-col="0">Graph</th><th class="tableColHeader" data-col="1">Description</th>' +
-			(colVisibility.date ? '<th class="tableColHeader dateCol" data-col="2">Date</th>' : '') +
-			(colVisibility.author ? '<th class="tableColHeader authorCol" data-col="3">Author</th>' : '') +
-			(colVisibility.commit ? '<th class="tableColHeader" data-col="4">Commit</th>' : '') +
+		const columnHeadersTooltip = isChineseLanguage()
+			? '右键单击列标题可显示/隐藏列，或更改提交排序'
+			: 'Right-click the column headers to show/hide columns or change the commit ordering';
+		let html = '<tr id="tableColHeaders" title="' + columnHeadersTooltip + '"><th id="tableHeaderGraphCol" class="tableColHeader" scope="col" data-col="0">Graph</th><th class="tableColHeader" scope="col" data-col="1">Description</th>' +
+			(colVisibility.date ? '<th class="tableColHeader dateCol" scope="col" data-col="2">Date</th>' : '') +
+			(colVisibility.author ? '<th class="tableColHeader authorCol" scope="col" data-col="3">Author</th>' : '') +
+			(colVisibility.commit ? '<th class="tableColHeader" scope="col" data-col="4">Commit</th>' : '') +
 			'</tr>';
 
 		for (let i = 0; i < this.commits.length; i++) {
 			let commit = this.commits[i];
-			let message = '<span class="text">' + textFormatter.format(commit.message) + '</span>';
+			let message = '<span class="text">' + textFormatter.format(getCommitLabel(commit)) + '</span>';
 			let date = formatShortDate(commit.date);
 			let branchLabels = getBranchLabels(commit.heads, commit.remotes);
 			let refBranches = '', refTags = '', j, k, refName, remoteName, refActive, refHtml, branchCheckedOutAtCommit: string | null = null;
@@ -924,7 +953,7 @@ class GitGraphView {
 
 	private renderUncommittedChanges() {
 		const colVisibility = this.getColumnVisibility(), date = formatShortDate(this.commits[0].date);
-		document.getElementById('uncommittedChanges')!.innerHTML = '<td></td><td><b>' + escapeHtml(this.commits[0].message) + '</b></td>' +
+		document.getElementById('uncommittedChanges')!.innerHTML = '<td></td><td><b>' + escapeHtml(getCommitLabel(this.commits[0])) + '</b></td>' +
 			(colVisibility.date ? '<td class="dateCol text" title="' + date.title + '">' + date.formatted + '</td>' : '') +
 			(colVisibility.author ? '<td class="authorCol text" title="* <>">*</td>' : '') +
 			(colVisibility.commit ? '<td class="text" title="*">*</td>' : '');
@@ -937,6 +966,7 @@ class GitGraphView {
 	public renderRefreshButton() {
 		const enabled = !this.currentRepoRefreshState.inProgress;
 		this.refreshBtnElem.title = enabled ? 'Refresh' : 'Refreshing';
+		this.refreshBtnElem.setAttribute('aria-label', this.refreshBtnElem.title);
 		this.refreshBtnElem.innerHTML = enabled ? SVG_ICONS.refresh : SVG_ICONS.loading;
 		alterClass(this.refreshBtnElem, CLASS_REFRESHING, !enabled);
 	}
@@ -1062,7 +1092,10 @@ class GitGraphView {
 				onClick: () => {
 					const config = this.gitRepos[this.currentRepo].pullRequestConfig;
 					if (config === null) return;
-					dialog.showCheckbox('Are you sure you want to create a Pull Request for branch <b><i>' + escapeHtml(refName) + '</i></b>?', 'Push branch before creating the Pull Request', true, 'Yes, create Pull Request', (push) => {
+					const message = isChineseLanguage()
+						? '确定要为分支 <b><i>' + escapeHtml(refName) + '</i></b> 创建拉取请求吗？'
+						: 'Are you sure you want to create a Pull Request for branch <b><i>' + escapeHtml(refName) + '</i></b>?';
+					dialog.showCheckbox(message, 'Push branch before creating the Pull Request', true, 'Yes, create Pull Request', (push) => {
 						runAction({ command: 'createPullRequest', repo: this.currentRepo, config: config, sourceRemote: config.sourceRemote, sourceOwner: config.sourceOwner, sourceRepo: config.sourceRepo, sourceBranch: refName, push: push }, 'Creating Pull Request');
 					}, target);
 				}
@@ -1676,9 +1709,17 @@ class GitGraphView {
 	}
 
 	private mergeAction(obj: string, name: string, actionOn: GG.MergeActionOn, target: DialogTarget & (CommitTarget | RefTarget)) {
-		dialog.showForm('Are you sure you want to merge ' + actionOn.toLowerCase() + ' <b><i>' + escapeHtml(name) + '</i></b> into ' + (this.gitBranchHead !== null ? '<b><i>' + escapeHtml(this.gitBranchHead) + '</i></b> (the current branch)' : 'the current branch') + '?', [
+		const actionOnLabel = getActionOnLabel(actionOn);
+		const currentBranch = this.gitBranchHead !== null ? '<b><i>' + escapeHtml(this.gitBranchHead) + '</i></b>' + (isChineseLanguage() ? '（当前分支）' : ' (the current branch)') : (isChineseLanguage() ? '当前分支' : 'the current branch');
+		const message = isChineseLanguage()
+			? '确定要将' + actionOnLabel + ' <b><i>' + escapeHtml(name) + '</i></b> 合并到' + currentBranch + '吗？'
+			: 'Are you sure you want to merge ' + actionOn.toLowerCase() + ' <b><i>' + escapeHtml(name) + '</i></b> into ' + currentBranch + '?';
+		const squashInfo = isChineseLanguage()
+			? '在当前分支上创建一个新提交，其效果与合并此' + actionOnLabel + '相同。'
+			: 'Create a single commit on the current branch whose effect is the same as merging this ' + actionOn.toLowerCase() + '.';
+		dialog.showForm(message, [
 			{ type: DialogInputType.Checkbox, name: 'Create a new commit even if fast-forward is possible', value: this.config.dialogDefaults.merge.noFastForward },
-			{ type: DialogInputType.Checkbox, name: 'Squash Commits', value: this.config.dialogDefaults.merge.squash, info: 'Create a single commit on the current branch whose effect is the same as merging this ' + actionOn.toLowerCase() + '.' },
+			{ type: DialogInputType.Checkbox, name: 'Squash Commits', value: this.config.dialogDefaults.merge.squash, info: squashInfo },
 			{ type: DialogInputType.Checkbox, name: 'No Commit', value: this.config.dialogDefaults.merge.noCommit, info: 'The changes of the merge will be staged but not committed, so that you can review and/or modify the merge result before committing.' }
 		], 'Yes, merge', (values) => {
 			runAction({ command: 'merge', repo: this.currentRepo, obj: obj, actionOn: actionOn, createNewCommit: <boolean>values[0], squash: <boolean>values[1], noCommit: <boolean>values[2] }, 'Merging ' + actionOn);
@@ -1686,7 +1727,12 @@ class GitGraphView {
 	}
 
 	private rebaseAction(obj: string, name: string, actionOn: GG.RebaseActionOn, target: DialogTarget & (CommitTarget | RefTarget)) {
-		dialog.showForm('Are you sure you want to rebase ' + (this.gitBranchHead !== null ? '<b><i>' + escapeHtml(this.gitBranchHead) + '</i></b> (the current branch)' : 'the current branch') + ' on ' + actionOn.toLowerCase() + ' <b><i>' + escapeHtml(name) + '</i></b>?', [
+		const actionOnLabel = getActionOnLabel(actionOn);
+		const currentBranch = this.gitBranchHead !== null ? '<b><i>' + escapeHtml(this.gitBranchHead) + '</i></b>' + (isChineseLanguage() ? '（当前分支）' : ' (the current branch)') : (isChineseLanguage() ? '当前分支' : 'the current branch');
+		const message = isChineseLanguage()
+			? '确定要将' + currentBranch + '变基到' + actionOnLabel + ' <b><i>' + escapeHtml(name) + '</i></b>吗？'
+			: 'Are you sure you want to rebase ' + currentBranch + ' on ' + actionOn.toLowerCase() + ' <b><i>' + escapeHtml(name) + '</i></b>?';
+		dialog.showForm(message, [
 			{ type: DialogInputType.Checkbox, name: 'Launch Interactive Rebase in new Terminal', value: this.config.dialogDefaults.rebase.interactive },
 			{ type: DialogInputType.Checkbox, name: 'Ignore Date', value: this.config.dialogDefaults.rebase.ignoreDate, info: 'Only applicable to a non-interactive rebase.' }
 		], 'Yes, rebase', (values) => {
@@ -1944,6 +1990,7 @@ class GitGraphView {
 	private observeWindowSizeChanges() {
 		let windowWidth = window.outerWidth, windowHeight = window.outerHeight;
 		window.addEventListener('resize', () => {
+			this.updateControlsHeight();
 			if (windowWidth === window.outerWidth && windowHeight === window.outerHeight) {
 				this.renderGraph();
 			} else {
@@ -2575,9 +2622,9 @@ class GitGraphView {
 			}
 			html += '</div><div id="cdvFiles">' + generateFileViewHtml(expandedCommit.fileTree!, expandedCommit.fileChanges!, expandedCommit.lastViewedFile, expandedCommit.contextMenuOpen.fileView, this.getFileViewType(), commitOrder.to === UNCOMMITTED) + '</div><div id="cdvDivider"></div>';
 		}
-		html += '</div><div id="cdvControls"><div id="cdvClose" class="cdvControlBtn" title="Close">' + SVG_ICONS.close + '</div>' +
+		html += '</div><div id="cdvControls"><div id="cdvClose" class="cdvControlBtn" title="Close" aria-label="Close">' + SVG_ICONS.close + '</div>' +
 			(codeReviewPossible ? '<div id="cdvCodeReview" class="cdvControlBtn">' + SVG_ICONS.review + '</div>' : '') +
-			(!expandedCommit.loading ? '<div id="cdvFileViewTypeTree" class="cdvControlBtn cdvFileViewTypeBtn" title="File Tree View">' + SVG_ICONS.fileTree + '</div><div id="cdvFileViewTypeList" class="cdvControlBtn cdvFileViewTypeBtn" title="File List View">' + SVG_ICONS.fileList + '</div>' : '') +
+			(!expandedCommit.loading ? '<div id="cdvFileViewTypeTree" class="cdvControlBtn cdvFileViewTypeBtn" title="File Tree View" aria-label="File Tree View">' + SVG_ICONS.fileTree + '</div><div id="cdvFileViewTypeList" class="cdvControlBtn cdvFileViewTypeBtn" title="File List View" aria-label="File List View">' + SVG_ICONS.fileList + '</div>' : '') +
 			(externalDiffPossible ? '<div id="cdvExternalDiff" class="cdvControlBtn">' + SVG_ICONS.linkExternal + '</div>' : '') +
 			'</div><div class="cdvHeightResize"></div>';
 
@@ -2799,6 +2846,7 @@ class GitGraphView {
 			lastViewedElem = document.createElement('span');
 			lastViewedElem.id = 'cdvLastFileViewed';
 			lastViewedElem.title = 'Last File Viewed';
+			lastViewedElem.setAttribute('aria-label', 'Last File Viewed');
 			lastViewedElem.innerHTML = SVG_ICONS.eyeOpen;
 			insertBeforeFirstChildWithClass(lastViewedElem, fileElem, 'fileTreeFileAction');
 		}
@@ -3125,6 +3173,7 @@ class GitGraphView {
 				: this.gitConfig.diffTool
 			: null;
 		externalDiffBtnElem.title = 'Open External Directory Diff' + (toolName !== null ? ' with "' + toolName + '"' : '');
+		externalDiffBtnElem.setAttribute('aria-label', externalDiffBtnElem.title);
 	}
 
 	private static closeCdvContextMenuIfOpen(expandedCommit: ExpandedCommit) {
@@ -3167,6 +3216,7 @@ class GitGraphView {
 		let active = this.expandedCommit.codeReview !== null;
 		alterClass(btnElem, CLASS_ACTIVE, active);
 		btnElem.title = (active ? 'End' : 'Start') + ' Code Review';
+		btnElem.setAttribute('aria-label', btnElem.title);
 	}
 }
 
@@ -3525,6 +3575,37 @@ window.addEventListener('load', () => {
 });
 
 
+/* Loading Skeleton */
+
+/**
+ * Generate the HTML for the loading skeleton that is displayed whilst the commits of a repository are loading.
+ * @param numColumns The number of columns that are currently visible in the Commit Table.
+ * @returns The HTML of the loading skeleton.
+ */
+function generateLoadingSkeletonHtml(numColumns: number) {
+	let html = '<div id="loadingSkeleton" role="status" aria-label="Loading ...">';
+	for (let i = 0; i < 12; i++) {
+		html += '<div class="skeletonRow"><span class="skeletonCell skeletonGraph"></span>' +
+			'<span class="skeletonCell skeletonDescription" style="max-width:' + (35 + ((i * 17) % 50)) + '%"></span>';
+		for (let j = 2; j < numColumns; j++) {
+			html += '<span class="skeletonCell skeletonOther"></span>';
+		}
+		html += '</div>';
+	}
+	return html + '</div>';
+}
+
+
+/**
+ * Generate the HTML for the empty state that is displayed when a repository doesn't have any commits.
+ * @param message The message to display in the empty state.
+ * @returns The HTML of the empty state.
+ */
+function generateEmptyStateHtml(message: string) {
+	return '<div id="emptyState">' + SVG_ICONS.commit + '<p>' + escapeHtml(message) + '</p><div id="emptyStateRefresh" class="roundedBtn">Refresh</div></div>';
+}
+
+
 /* File Tree Methods (for the Commit Details & Comparison Views) */
 
 function generateFileViewHtml(folder: FileTreeFolder, gitFiles: ReadonlyArray<GG.GitFileChange>, lastViewedFile: string | null, fileContextMenuOpen: number, type: GG.FileViewType, isUncommitted: boolean) {
@@ -3587,15 +3668,15 @@ function generateFileTreeLeafHtml(name: string, leaf: FileTreeLeaf, gitFiles: Re
 		const fileTreeFile = gitFiles[leaf.index];
 		const textFile = fileTreeFile.additions !== null && fileTreeFile.deletions !== null;
 		const diffPossible = fileTreeFile.type === GG.GitFileStatus.Untracked || textFile;
-		const changeTypeMessage = GIT_FILE_CHANGE_TYPES[fileTreeFile.type] + (fileTreeFile.type === GG.GitFileStatus.Renamed ? ' (' + escapeHtml(fileTreeFile.oldFilePath) + ' → ' + escapeHtml(fileTreeFile.newFilePath) + ')' : '');
+		const changeTypeMessage = localizeText(GIT_FILE_CHANGE_TYPES[fileTreeFile.type]) + (fileTreeFile.type === GG.GitFileStatus.Renamed ? ' (' + escapeHtml(fileTreeFile.oldFilePath) + ' → ' + escapeHtml(fileTreeFile.newFilePath) + ')' : '');
 		return '<li data-pathseg="' + encodedName + '"><span class="fileTreeFileRecord' + (leaf.index === fileContextMenuOpen ? ' ' + CLASS_CONTEXT_MENU_ACTIVE : '') + '" data-index="' + leaf.index + '"><span class="fileTreeFile' + (diffPossible ? ' gitDiffPossible' : '') + (leaf.reviewed ? '' : ' ' + CLASS_PENDING_REVIEW) + '" title="' + (diffPossible ? 'Click to View Diff' : 'Unable to View Diff' + (fileTreeFile.type !== GG.GitFileStatus.Deleted ? ' (this is a binary file)' : '')) + ' • ' + changeTypeMessage + '"><span class="fileTreeFileIcon">' + SVG_ICONS.file + '</span><span class="gitFileName ' + fileTreeFile.type + '">' + escapedName + '</span></span>' +
 			(initialState.config.enhancedAccessibility ? '<span class="fileTreeFileType" title="' + changeTypeMessage + '">' + fileTreeFile.type + '</span>' : '') +
-			(fileTreeFile.type !== GG.GitFileStatus.Added && fileTreeFile.type !== GG.GitFileStatus.Untracked && fileTreeFile.type !== GG.GitFileStatus.Deleted && textFile ? '<span class="fileTreeFileAddDel">(<span class="fileTreeFileAdd" title="' + fileTreeFile.additions + ' addition' + (fileTreeFile.additions !== 1 ? 's' : '') + '">+' + fileTreeFile.additions + '</span>|<span class="fileTreeFileDel" title="' + fileTreeFile.deletions + ' deletion' + (fileTreeFile.deletions !== 1 ? 's' : '') + '">-' + fileTreeFile.deletions + '</span>)</span>' : '') +
-			(fileTreeFile.newFilePath === lastViewedFile ? '<span id="cdvLastFileViewed" title="Last File Viewed">' + SVG_ICONS.eyeOpen + '</span>' : '') +
-			'<span class="copyGitFile fileTreeFileAction" title="Copy Absolute File Path to Clipboard">' + SVG_ICONS.copy + '</span>' +
+			(fileTreeFile.type !== GG.GitFileStatus.Added && fileTreeFile.type !== GG.GitFileStatus.Untracked && fileTreeFile.type !== GG.GitFileStatus.Deleted && textFile ? '<span class="fileTreeFileAddDel">(<span class="fileTreeFileAdd" title="' + formatFileChangeCount(fileTreeFile.additions, 'addition') + '">+' + fileTreeFile.additions + '</span>|<span class="fileTreeFileDel" title="' + formatFileChangeCount(fileTreeFile.deletions, 'deletion') + '">-' + fileTreeFile.deletions + '</span>)</span>' : '') +
+			(fileTreeFile.newFilePath === lastViewedFile ? '<span id="cdvLastFileViewed" title="Last File Viewed" aria-label="Last File Viewed">' + SVG_ICONS.eyeOpen + '</span>' : '') +
+			'<span class="copyGitFile fileTreeFileAction" title="Copy Absolute File Path to Clipboard" aria-label="Copy Absolute File Path to Clipboard">' + SVG_ICONS.copy + '</span>' +
 			(fileTreeFile.type !== GG.GitFileStatus.Deleted
-				? (diffPossible && !isUncommitted ? '<span class="viewGitFileAtRevision fileTreeFileAction" title="View File at this Revision">' + SVG_ICONS.commit + '</span>' : '') +
-				'<span class="openGitFile fileTreeFileAction" title="Open File">' + SVG_ICONS.openFile + '</span>'
+				? (diffPossible && !isUncommitted ? '<span class="viewGitFileAtRevision fileTreeFileAction" title="View File at this Revision" aria-label="View File at this Revision">' + SVG_ICONS.commit + '</span>' : '') +
+				'<span class="openGitFile fileTreeFileAction" title="Open File" aria-label="Open File">' + SVG_ICONS.openFile + '</span>'
 				: ''
 			) + '</span></li>';
 	} else {
@@ -3948,8 +4029,37 @@ function findCommitElemWithId(elems: HTMLCollectionOf<HTMLElement>, id: number |
 	return null;
 }
 
+/**
+ * Get the label of a commit that is displayed in the Commit Table. The uncommitted changes row uses a synthetic
+ * message (e.g. "Uncommitted Changes (3)") that must be localised at render time, because commit messages are
+ * otherwise deliberately excluded from translation.
+ * @param commit The commit to get the label for.
+ * @returns The label of the commit.
+ */
+function getCommitLabel(commit: GG.GitCommit) {
+	if (commit.hash === UNCOMMITTED && isChineseLanguage()) {
+		const match = /^Uncommitted Changes \((\d+)\)$/.exec(commit.message);
+		return match !== null
+			? localizeText('Uncommitted Changes') + '（' + match[1] + '）'
+			: localizeText('Uncommitted Changes');
+	}
+	return commit.message;
+}
+
+function getActionOnLabel(actionOn: string) {
+	if (!isChineseLanguage()) return actionOn.toLowerCase();
+	return actionOn === 'Commit' ? '提交' : actionOn === 'Remote-tracking Branch' ? '远程跟踪分支' : '分支';
+}
+
+function formatFileChangeCount(count: number | null, unit: string) {
+	if (count === null) return '';
+	return isChineseLanguage()
+		? count + ' 处' + translateText(unit)
+		: count + ' ' + unit + (count !== 1 ? 's' : '');
+}
+
 function generateSignatureHtml(signature: GG.GitSignature) {
-	return '<span class="signatureInfo ' + signature.status + '" title="' + GIT_SIGNATURE_STATUS_DESCRIPTIONS[signature.status] + ':'
+	return '<span class="signatureInfo ' + signature.status + '" title="' + localizeText(GIT_SIGNATURE_STATUS_DESCRIPTIONS[signature.status]) + ':'
 		+ ' Signed by ' + escapeHtml(signature.signer !== '' ? signature.signer : '<Unknown>')
 		+ ' (GPG Key Id: ' + escapeHtml(signature.key !== '' ? signature.key : '<Unknown>') + ')">'
 		+ (signature.status === GG.GitSignatureStatus.GoodAndValid

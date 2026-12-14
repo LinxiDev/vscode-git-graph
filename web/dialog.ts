@@ -64,6 +64,7 @@ interface DialogCheckboxInput {
 interface DialogSelectInputOption {
 	readonly name: string;
 	readonly value: string;
+	readonly hint?: string;
 }
 
 interface DialogRadioInputOption {
@@ -264,6 +265,15 @@ class Dialog {
 			}
 		});
 
+		// Reflect whether the primary action is currently available to assistive technologies
+		const updateActionAvailability = () => {
+			const actionElem = document.getElementById('dialogAction');
+			if (actionElem === null || this.elem === null) return;
+			const disabled = this.elem.classList.contains(CLASS_DIALOG_NO_INPUT) || this.elem.classList.contains(CLASS_DIALOG_INPUT_INVALID);
+			actionElem.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+		};
+		updateActionAvailability();
+
 		// If the dialog contains a TextRef input, attach event listeners for validation
 		const textRefInput = inputs.findIndex((input) => input.type === DialogInputType.TextRef);
 		if (textRefInput > -1) {
@@ -280,10 +290,17 @@ class Dialog {
 				const noInput = dialogInput.value === '', invalidInput = dialogInput.value.match(REF_INVALID_REGEX) !== null;
 				alterClass(this.elem, CLASS_DIALOG_NO_INPUT, noInput);
 				if (alterClass(this.elem, CLASS_DIALOG_INPUT_INVALID, !noInput && invalidInput)) {
-					dialogAction.title = invalidInput ? 'Unable to ' + actionName + ', one or more invalid characters entered.' : '';
+					dialogAction.title = invalidInput
+						? isChineseLanguage()
+							? '无法' + translateText(actionName) + '，输入了一个或多个无效字符。'
+							: 'Unable to ' + actionName + ', one or more invalid characters entered.'
+						: '';
 				}
+				updateActionAvailability();
 			});
 		}
+
+		updateActionAvailability();
 
 		if (inputs.length > 0 && (inputs[0].type === DialogInputType.Text || inputs[0].type === DialogInputType.TextRef)) {
 			// If the first input is a text field, set focus to it.
@@ -341,7 +358,7 @@ class Dialog {
 		const dialog = document.createElement('div'), dialogContent = document.createElement('div');
 		dialog.className = 'dialog';
 		dialogContent.className = 'dialogContent';
-		dialogContent.innerHTML = html + '<br>' + (actionName !== null ? '<div id="dialogAction" class="roundedBtn">' + actionName + '</div>' : '') + '<div id="dialogSecondaryAction" class="roundedBtn">' + secondaryActionName + '</div>';
+		dialogContent.innerHTML = html + '<br>' + (actionName !== null ? '<div id="dialogAction" class="roundedBtn" role="button" tabindex="0">' + actionName + '</div>' : '') + '<div id="dialogSecondaryAction" class="roundedBtn" role="button" tabindex="0">' + secondaryActionName + '</div>';
 		dialog.appendChild(dialogContent);
 		this.elem = dialog;
 		document.body.appendChild(dialog);
@@ -352,11 +369,25 @@ class Dialog {
 			dialogHeight = Math.round(0.8 * docHeight);
 		}
 		dialog.style.top = Math.max(Math.round((docHeight - dialogHeight) / 2), 10) + 'px';
+		const activateOnKeydown = (elem: HTMLElement) => {
+			elem.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+					// Activate the button, and prevent the global dialog keydown handler from also submitting the dialog.
+					e.preventDefault();
+					e.stopPropagation();
+					elem.click();
+				}
+			});
+		};
 		if (actionName !== null && actioned !== null) {
-			document.getElementById('dialogAction')!.addEventListener('click', actioned);
+			const actionElem = document.getElementById('dialogAction')!;
+			actionElem.addEventListener('click', actioned);
+			activateOnKeydown(actionElem);
 			this.actioned = actioned;
 		}
-		document.getElementById('dialogSecondaryAction')!.addEventListener('click', secondaryActioned !== null ? secondaryActioned : () => this.close());
+		const secondaryElem = document.getElementById('dialogSecondaryAction')!;
+		secondaryElem.addEventListener('click', secondaryActioned !== null ? secondaryActioned : () => this.close());
+		activateOnKeydown(secondaryElem);
 
 		if (this.target !== null && this.target.type !== TargetType.Repo) {
 			alterClass(this.target.elem, CLASS_DIALOG_ACTIVE, true);

@@ -240,6 +240,7 @@ export interface GitGraphViewConfig {
 	readonly customPullRequestProviders: ReadonlyArray<CustomPullRequestProvider>;
 	readonly dateFormat: DateFormat;
 	readonly defaultColumnVisibility: DefaultColumnVisibility;
+	readonly density: GraphDensity;
 	readonly dialogDefaults: DialogDefaults;
 	readonly enhancedAccessibility: boolean;
 	readonly fetchAndPrune: boolean;
@@ -516,6 +517,11 @@ export const enum FileViewType {
 	Default,
 	Tree,
 	List
+}
+
+export const enum GraphDensity {
+	Comfortable,
+	Compact
 }
 
 export const enum GraphStyle {

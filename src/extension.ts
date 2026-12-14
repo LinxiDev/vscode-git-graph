@@ -9,7 +9,7 @@ import { onStartUp } from './life-cycle/startup';
 import { Logger } from './logger';
 import { RepoManager } from './repoManager';
 import { StatusBarItem } from './statusBarItem';
-import { GitExecutable, UNABLE_TO_FIND_GIT_MSG, findGit, getGitExecutableFromPaths, showErrorMessage, showInformationMessage } from './utils';
+import { GitExecutable, UNABLE_TO_FIND_GIT_MSG, findGit, getGitExecutableFromPaths, localize, showErrorMessage, showInformationMessage } from './utils';
 import { EventEmitter } from './utils/event';
 
 /**
@@ -32,7 +32,7 @@ export async function activate(context: vscode.ExtensionContext) {
 		logger.log('Using ' + gitExecutable.path + ' (version: ' + gitExecutable.version + ')');
 	} catch (_) {
 		gitExecutable = null;
-		showErrorMessage(UNABLE_TO_FIND_GIT_MSG);
+		showErrorMessage(localize(UNABLE_TO_FIND_GIT_MSG, '无法找到 Git 可执行文件。请将 Visual Studio Code 设置 "git.path" 设置为现有 Git 可执行文件的路径和文件名，或安装 Git 并重启 Visual Studio Code。'));
 		logger.logError(UNABLE_TO_FIND_GIT_MSG);
 	}
 
@@ -57,12 +57,12 @@ export async function activate(context: vscode.ExtensionContext) {
 
 				getGitExecutableFromPaths(paths).then((gitExecutable) => {
 					gitExecutableEmitter.emit(gitExecutable);
-					const msg = 'Git Graph is now using ' + gitExecutable.path + ' (version: ' + gitExecutable.version + ')';
+					const msg = localize('Git Graph is now using ' + gitExecutable.path + ' (version: ' + gitExecutable.version + ')', 'Git Graph 现在使用 ' + gitExecutable.path + '（版本：' + gitExecutable.version + '）');
 					showInformationMessage(msg);
 					logger.log(msg);
 					repoManager.searchWorkspaceForRepos();
 				}, () => {
-					const msg = 'The new value of "git.path" ("' + paths.join('", "') + '") does not ' + (paths.length > 1 ? 'contain a string that matches' : 'match') + ' the path and filename of a valid Git executable.';
+					const msg = localize('The new value of "git.path" ("' + paths.join('", "') + '") does not ' + (paths.length > 1 ? 'contain a string that matches' : 'match') + ' the path and filename of a valid Git executable.', '"git.path" 的新值（"' + paths.join('", "') + '"）' + (paths.length > 1 ? '不包含' : '不匹配') + '有效 Git 可执行文件的路径和文件名。');
 					showErrorMessage(msg);
 					logger.logError(msg);
 				});

@@ -251,11 +251,47 @@ function unescapeHtml(str: string) {
  * @returns A formatted comma separated string (e.g. "A, B & C").
  */
 function formatCommaSeparatedList(items: string[]) {
+	const lastSeparator = isChineseLanguage() ? ' 和 ' : ' & ';
 	let str = '';
 	for (let i = 0; i < items.length; i++) {
-		str += (i > 0 ? (i < items.length - 1 ? ', ' : ' & ') : '') + items[i];
+		str += (i > 0 ? (i < items.length - 1 ? ', ' : lastSeparator) : '') + items[i];
 	}
 	return str;
+}
+
+/**
+ * Get the difference (in days) between the specified date and today (in the local timezone).
+ * @param date The date to compare against today.
+ * @returns 0 => Today, 1 => Yesterday, -1 => Tomorrow, and so on.
+ */
+function getDayDifference(date: Date) {
+	const today = new Date();
+	const dateAtMidnight = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+	const todayAtMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+	return Math.round((todayAtMidnight.getTime() - dateAtMidnight.getTime()) / 86400000);
+}
+
+/**
+ * Format a date using the Chinese date notation (e.g. 2026年12月10日).
+ * @param date The date to format.
+ * @returns The formatted date.
+ */
+function formatChineseDate(date: Date) {
+	return date.getFullYear() + '年' + (date.getMonth() + 1) + '月' + date.getDate() + '日';
+}
+
+/**
+ * Format a relative time difference in the users language.
+ * @param diff The time difference in the largest applicable unit.
+ * @param unit The unit of the time difference.
+ * @returns The formatted relative time difference.
+ */
+function formatRelativeTimeDiff(diff: number, unit: string) {
+	if (isChineseLanguage()) {
+		const units: { [unit: string]: string } = { second: '秒', minute: '分钟', hour: '小时', day: '天', week: '周', month: '个月', year: '年' };
+		return diff <= 0 ? '刚刚' : diff + ' ' + units[unit] + '前';
+	}
+	return diff + ' ' + unit + (diff !== 1 ? 's' : '') + ' ago';
 }
 
 /**
@@ -265,9 +301,18 @@ function formatCommaSeparatedList(items: string[]) {
  */
 function formatShortDate(unixTimestamp: number) {
 	const date = new Date(unixTimestamp * 1000), format = initialState.config.dateFormat;
-	let dateStr = format.iso
-		? date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate())
-		: date.getDate() + ' ' + MONTHS[date.getMonth()] + ' ' + date.getFullYear();
+	const chinese = isChineseLanguage();
+	let dateStr: string, dayDifference = 0;
+
+	if (format.iso) {
+		dateStr = date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+	} else if (chinese) {
+		dayDifference = getDayDifference(date);
+		dateStr = dayDifference === 0 ? '今天' : dayDifference === 1 ? '昨天' : formatChineseDate(date);
+	} else {
+		dateStr = date.getDate() + ' ' + MONTHS[date.getMonth()] + ' ' + date.getFullYear();
+	}
+
 	let hourMinsStr = pad2(date.getHours()) + ':' + pad2(date.getMinutes());
 	let formatted;
 
@@ -299,10 +344,12 @@ function formatShortDate(unixTimestamp: number) {
 			diff /= 31557600;
 		}
 		diff = Math.round(diff);
-		formatted = diff + ' ' + unit + (diff !== 1 ? 's' : '') + ' ago';
+		formatted = formatRelativeTimeDiff(diff, unit);
 	}
 	return {
-		title: dateStr + ' ' + hourMinsStr + ':' + pad2(date.getSeconds()),
+		title: chinese && !format.iso
+			? formatChineseDate(date) + ' ' + hourMinsStr + ':' + pad2(date.getSeconds())
+			: dateStr + ' ' + hourMinsStr + ':' + pad2(date.getSeconds()),
 		formatted: formatted
 	};
 }
@@ -319,6 +366,8 @@ function formatLongDate(unixTimestamp: number) {
 		let absoluteTimezoneOffset = Math.abs(timezoneOffset);
 		let timezone = timezoneOffset === 0 ? 'Z' : ' ' + (timezoneOffset < 0 ? '+' : '-') + pad2(Math.floor(absoluteTimezoneOffset / 60)) + pad2(absoluteTimezoneOffset % 60);
 		return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate()) + ' ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes()) + ':' + pad2(date.getSeconds()) + timezone;
+	} else if (isChineseLanguage()) {
+		return formatChineseDate(date) + ' ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes()) + ':' + pad2(date.getSeconds());
 	} else {
 		return date.toString();
 	}

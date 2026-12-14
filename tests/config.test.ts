@@ -2,7 +2,7 @@ import * as vscode from './mocks/vscode';
 jest.mock('vscode', () => vscode, { virtual: true });
 
 import { getConfig } from '../src/config';
-import { CommitDetailsViewLocation, CommitOrdering, DateFormatType, DateType, FileViewType, GitResetMode, GraphStyle, GraphUncommittedChangesStyle, RepoDropdownOrder, SquashMessageFormat, TabIconColourTheme, TagType } from '../src/types';
+import { CommitDetailsViewLocation, CommitOrdering, DateFormatType, DateType, FileViewType, GitResetMode, GraphDensity, GraphStyle, GraphUncommittedChangesStyle, RepoDropdownOrder, SquashMessageFormat, TabIconColourTheme, TagType } from '../src/types';
 
 import { expectRenamedExtensionSettingToHaveBeenCalled } from './helpers/expectations';
 
@@ -839,6 +839,41 @@ describe('Config', () => {
 			// Assert
 			expect(workspaceConfiguration.get).toBeCalledWith('defaultColumnVisibility', {});
 			expect(value).toStrictEqual({ date: true, author: true, commit: true });
+		});
+	});
+
+	describe('density', () => {
+		it('Should return the configured value ("Compact")', () => {
+			// Setup
+			vscode.mockExtensionSettingReturnValue('view.density', 'Compact');
+
+			// Run
+			const value = config.density;
+
+			// Assert
+			expect(workspaceConfiguration.get).toBeCalledWith('view.density', 'Comfortable');
+			expect(value).toBe(GraphDensity.Compact);
+		});
+
+		it('Should return the configured value ("Comfortable")', () => {
+			// Setup
+			vscode.mockExtensionSettingReturnValue('view.density', 'Comfortable');
+
+			// Run
+			const value = config.density;
+
+			// Assert
+			expect(workspaceConfiguration.get).toBeCalledWith('view.density', 'Comfortable');
+			expect(value).toBe(GraphDensity.Comfortable);
+		});
+
+		it('Should return the default configuration value when the value is not set', () => {
+			// Run
+			const value = config.density;
+
+			// Assert
+			expect(workspaceConfiguration.get).toBeCalledWith('view.density', 'Comfortable');
+			expect(value).toBe(GraphDensity.Comfortable);
 		});
 	});
 

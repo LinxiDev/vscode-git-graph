@@ -8,7 +8,7 @@ import { CodeReviewData, CodeReviews, ExtensionState } from './extensionState';
 import { GitGraphView } from './gitGraphView';
 import { Logger } from './logger';
 import { RepoManager } from './repoManager';
-import { GitExecutable, UNABLE_TO_FIND_GIT_MSG, VsCodeVersionRequirement, abbrevCommit, abbrevText, copyToClipboard, doesVersionMeetRequirement, getExtensionVersion, getPathFromUri, getRelativeTimeDiff, getRepoName, getSortedRepositoryPaths, isPathInWorkspace, openFile, resolveToSymbolicPath, showErrorMessage, showInformationMessage } from './utils';
+import { GitExecutable, UNABLE_TO_FIND_GIT_MSG, VsCodeVersionRequirement, abbrevCommit, abbrevText, copyToClipboard, doesVersionMeetRequirement, getExtensionVersion, getPathFromUri, getRelativeTimeDiff, getRepoName, getSortedRepositoryPaths, isPathInWorkspace, localize, openFile, resolveToSymbolicPath, showErrorMessage, showInformationMessage } from './utils';
 import { Disposable } from './utils/disposable';
 import { Event } from './utils/event';
 
@@ -138,13 +138,13 @@ export class CommandManager extends Disposable {
 				if (isPathInWorkspace(path)) {
 					this.repoManager.registerRepo(path, false).then(status => {
 						if (status.error === null) {
-							showInformationMessage('The repository "' + status.root! + '" was added to Git Graph.');
+							showInformationMessage(localize('The repository "' + status.root! + '" was added to Git Graph.', '仓库 "' + status.root! + '" 已添加到 Git Graph。'));
 						} else {
-							showErrorMessage(status.error + ' Therefore it could not be added to Git Graph.');
+							showErrorMessage(status.error + localize(' Therefore it could not be added to Git Graph.', ' 因此无法将其添加到 Git Graph。'));
 						}
 					});
 				} else {
-					showErrorMessage('The folder "' + path + '" is not within the opened Visual Studio Code workspace, and therefore could not be added to Git Graph.');
+					showErrorMessage(localize('The folder "' + path + '" is not within the opened Visual Studio Code workspace, and therefore could not be added to Git Graph.', '文件夹 "' + path + '" 不在当前打开的 Visual Studio Code 工作区内，因此无法将其添加到 Git Graph。'));
 				}
 			}
 		}, () => { });
@@ -166,14 +166,14 @@ export class CommandManager extends Disposable {
 		}));
 
 		vscode.window.showQuickPick(items, {
-			placeHolder: 'Select a repository to remove from Git Graph:',
+			placeHolder: localize('Select a repository to remove from Git Graph:', '选择要从 Git Graph 中移除的仓库：'),
 			canPickMany: false
 		}).then((item) => {
 			if (item && item.description !== undefined) {
 				if (this.repoManager.ignoreRepo(item.description)) {
-					showInformationMessage('The repository "' + item.label + '" was removed from Git Graph.');
+					showInformationMessage(localize('The repository "' + item.label + '" was removed from Git Graph.', '仓库 "' + item.label + '" 已从 Git Graph 中移除。'));
 				} else {
-					showErrorMessage('The repository "' + item.label + '" is not known to Git Graph.');
+					showErrorMessage(localize('The repository "' + item.label + '" is not known to Git Graph.', 'Git Graph 不认识仓库 "' + item.label + '"。'));
 				}
 			}
 		}, () => { });
@@ -185,12 +185,12 @@ export class CommandManager extends Disposable {
 	private clearAvatarCache() {
 		this.avatarManager.clearCache().then((errorInfo) => {
 			if (errorInfo === null) {
-				showInformationMessage('The Avatar Cache was successfully cleared.');
+				showInformationMessage(localize('The Avatar Cache was successfully cleared.', '头像缓存已成功清除。'));
 			} else {
 				showErrorMessage(errorInfo);
 			}
 		}, () => {
-			showErrorMessage('An unexpected error occurred while running the command "Clear Avatar Cache".');
+			showErrorMessage(localize('An unexpected error occurred while running the command "Clear Avatar Cache".', '运行命令 "Clear Avatar Cache" 时发生意外错误。'));
 		});
 	}
 
@@ -217,7 +217,7 @@ export class CommandManager extends Disposable {
 			}
 
 			vscode.window.showQuickPick(items, {
-				placeHolder: 'Select the repository you want to open in Git Graph, and fetch from remote(s):',
+				placeHolder: localize('Select the repository you want to open in Git Graph, and fetch from remote(s):', '选择要在 Git Graph 中打开并从远程获取的仓库：'),
 				canPickMany: false
 			}).then((item) => {
 				if (item && item.description) {
@@ -227,7 +227,7 @@ export class CommandManager extends Disposable {
 					});
 				}
 			}, () => {
-				showErrorMessage('An unexpected error occurred while running the command "Fetch from Remote(s)".');
+				showErrorMessage(localize('An unexpected error occurred while running the command "Fetch from Remote(s)".', '运行命令 "Fetch from Remote(s)" 时发生意外错误。'));
 			});
 		} else if (repoPaths.length === 1) {
 			GitGraphView.createOrShow(this.context.extensionPath, this.dataSource, this.extensionState, this.avatarManager, this.repoManager, this.logger, {
@@ -244,7 +244,7 @@ export class CommandManager extends Disposable {
 	 */
 	private endAllWorkspaceCodeReviews() {
 		this.extensionState.endAllWorkspaceCodeReviews();
-		showInformationMessage('Ended All Code Reviews in Workspace');
+		showInformationMessage(localize('Ended All Code Reviews in Workspace', '已结束工作区中的所有代码审查'));
 	}
 
 	/**
@@ -253,25 +253,25 @@ export class CommandManager extends Disposable {
 	private endSpecificWorkspaceCodeReview() {
 		const codeReviews = this.extensionState.getCodeReviews();
 		if (Object.keys(codeReviews).length === 0) {
-			showErrorMessage('There are no Code Reviews in progress within the current workspace.');
+			showErrorMessage(localize('There are no Code Reviews in progress within the current workspace.', '当前工作区中没有正在进行的代码审查。'));
 			return;
 		}
 
 		vscode.window.showQuickPick(this.getCodeReviewQuickPickItems(codeReviews), {
-			placeHolder: 'Select the Code Review you want to end:',
+			placeHolder: localize('Select the Code Review you want to end:', '选择要结束的代码审查：'),
 			canPickMany: false
 		}).then((item) => {
 			if (item) {
 				this.extensionState.endCodeReview(item.codeReviewRepo, item.codeReviewId).then((errorInfo) => {
 					if (errorInfo === null) {
-						showInformationMessage('Successfully ended Code Review "' + item.label + '".');
+						showInformationMessage(localize('Successfully ended Code Review "' + item.label + '".', '已成功结束代码审查 "' + item.label + '"。'));
 					} else {
 						showErrorMessage(errorInfo);
 					}
 				}, () => { });
 			}
 		}, () => {
-			showErrorMessage('An unexpected error occurred while running the command "End a specific Code Review in Workspace...".');
+			showErrorMessage(localize('An unexpected error occurred while running the command "End a specific Code Review in Workspace...".', '运行命令 "End a specific Code Review in Workspace..." 时发生意外错误。'));
 		});
 	}
 
@@ -281,12 +281,12 @@ export class CommandManager extends Disposable {
 	private resumeWorkspaceCodeReview() {
 		const codeReviews = this.extensionState.getCodeReviews();
 		if (Object.keys(codeReviews).length === 0) {
-			showErrorMessage('There are no Code Reviews in progress within the current workspace.');
+			showErrorMessage(localize('There are no Code Reviews in progress within the current workspace.', '当前工作区中没有正在进行的代码审查。'));
 			return;
 		}
 
 		vscode.window.showQuickPick(this.getCodeReviewQuickPickItems(codeReviews), {
-			placeHolder: 'Select the Code Review you want to resume:',
+			placeHolder: localize('Select the Code Review you want to resume:', '选择要继续的代码审查：'),
 			canPickMany: false
 		}).then((item) => {
 			if (item) {
@@ -300,7 +300,7 @@ export class CommandManager extends Disposable {
 				});
 			}
 		}, () => {
-			showErrorMessage('An unexpected error occurred while running the command "Resume a specific Code Review in Workspace...".');
+			showErrorMessage(localize('An unexpected error occurred while running the command "Resume a specific Code Review in Workspace...".', '运行命令 "Resume a specific Code Review in Workspace..." 时发生意外错误。'));
 		});
 	}
 
@@ -311,8 +311,9 @@ export class CommandManager extends Disposable {
 		try {
 			const gitGraphVersion = await getExtensionVersion(this.context);
 			const information = 'Git Graph: ' + gitGraphVersion + '\nVisual Studio Code: ' + vscode.version + '\nOS: ' + os.type() + ' ' + os.arch() + ' ' + os.release() + '\nGit: ' + (this.gitExecutable !== null ? this.gitExecutable.version : '(none)');
-			vscode.window.showInformationMessage(information, { modal: true }, 'Copy').then((selectedItem) => {
-				if (selectedItem === 'Copy') {
+			const copyLabel = localize('Copy', '复制');
+			vscode.window.showInformationMessage(information, { modal: true }, copyLabel).then((selectedItem) => {
+				if (selectedItem === copyLabel) {
 					copyToClipboard(information).then((result) => {
 						if (result !== null) {
 							showErrorMessage(result);
@@ -321,7 +322,7 @@ export class CommandManager extends Disposable {
 				}
 			}, () => { });
 		} catch (_) {
-			showErrorMessage('An unexpected error occurred while retrieving version information.');
+			showErrorMessage(localize('An unexpected error occurred while retrieving version information.', '获取版本信息时发生意外错误。'));
 		}
 	}
 
@@ -337,11 +338,11 @@ export class CommandManager extends Disposable {
 			const request = decodeDiffDocUri(uri);
 			return openFile(request.repo, request.filePath, request.commit, this.dataSource, vscode.ViewColumn.Active).then((errorInfo) => {
 				if (errorInfo !== null) {
-					return showErrorMessage('Unable to Open File: ' + errorInfo);
+					return showErrorMessage(localize('Unable to Open File: ', '无法打开文件：') + errorInfo);
 				}
 			});
 		} else {
-			return showErrorMessage('Unable to Open File: The command was not called with the required arguments.');
+			return showErrorMessage(localize('Unable to Open File: The command was not called with the required arguments.', '无法打开文件：调用命令时缺少必需的参数。'));
 		}
 	}
 

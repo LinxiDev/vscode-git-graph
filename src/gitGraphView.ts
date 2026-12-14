@@ -8,7 +8,7 @@ import { Logger } from './logger';
 import { RepoFileWatcher } from './repoFileWatcher';
 import { RepoManager } from './repoManager';
 import { ErrorInfo, GitConfigLocation, GitGraphViewInitialState, GitPushBranchMode, GitRepoSet, LoadGitGraphViewTo, RequestMessage, ResponseMessage, TabIconColourTheme } from './types';
-import { UNABLE_TO_FIND_GIT_MSG, UNCOMMITTED, archive, copyFilePathToClipboard, copyToClipboard, createPullRequest, getNonce, openExtensionSettings, openExternalUrl, openFile, showErrorMessage, viewDiff, viewDiffWithWorkingFile, viewFileAtRevision, viewScm } from './utils';
+import { UNABLE_TO_FIND_GIT_MSG, UNCOMMITTED, archive, copyFilePathToClipboard, copyToClipboard, createPullRequest, getNonce, localize, openExtensionSettings, openExternalUrl, openFile, showErrorMessage, viewDiff, viewDiffWithWorkingFile, viewFileAtRevision, viewScm } from './utils';
 import { Disposable, toDisposable } from './utils/disposable';
 
 /**
@@ -539,7 +539,7 @@ export class GitGraphView extends Disposable {
 				break;
 			case 'rescanForRepos':
 				if (!(await this.repoManager.searchWorkspaceForRepos())) {
-					showErrorMessage('No Git repositories were found in the current workspace.');
+					showErrorMessage(localize('No Git repositories were found in the current workspace.', '当前工作区中没有找到 Git 仓库。'));
 				}
 				break;
 			case 'resetFileToRevision':
@@ -673,6 +673,7 @@ export class GitGraphView extends Disposable {
 				customPullRequestProviders: config.customPullRequestProviders,
 				dateFormat: config.dateFormat,
 				defaultColumnVisibility: config.defaultColumnVisibility,
+				density: config.density,
 				dialogDefaults: config.dialogDefaults,
 				enhancedAccessibility: config.enhancedAccessibility,
 				fetchAndPrune: config.fetchAndPrune,
@@ -723,9 +724,9 @@ export class GitGraphView extends Disposable {
 					<span id="repoControl"><span class="unselectable">${localize('Repo:')} </span><div id="repoDropdown" class="dropdown"></div></span>
 					<span id="branchControl"><span class="unselectable">${localize('Branches:')} </span><div id="branchDropdown" class="dropdown"></div></span>
 					<label id="showRemoteBranchesControl"><input type="checkbox" id="showRemoteBranchesCheckbox" tabindex="-1"><span class="customCheckbox"></span>${localize('Show Remote Branches')}</label>
-					<div id="findBtn" title="${localize('Find')}"></div>
-					<div id="terminalBtn" title="${localize('Open a Terminal for this Repository')}"></div>
-					<div id="settingsBtn" title="${localize('Repository Settings')}"></div>
+					<div id="findBtn" title="${localize('Find')}" aria-label="${localize('Find')}"></div>
+					<div id="terminalBtn" title="${localize('Open a Terminal for this Repository')}" aria-label="${localize('Open a Terminal for this Repository')}"></div>
+					<div id="settingsBtn" title="${localize('Repository Settings')}" aria-label="${localize('Repository Settings')}"></div>
 					<div id="fetchBtn"></div>
 					<div id="refreshBtn"></div>
 				</div>

@@ -25,7 +25,7 @@ export class StatusBarItem extends Disposable {
 
 		const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 1);
 		statusBarItem.text = 'Git Graph';
-		statusBarItem.tooltip = 'View Git Graph';
+		statusBarItem.tooltip = getConfig().language === 'zh-CN' ? '查看 Git Graph' : 'View Git Graph';
 		statusBarItem.command = 'git-graph.view';
 		this.statusBarItem = statusBarItem;
 

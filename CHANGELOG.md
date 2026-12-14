@@ -1,5 +1,36 @@
 # Change Log
 
+## 1.33.0 - 2026-12-14
+* New "View Density" setting (`git-graph.view.density`) with "Comfortable" (24px commit rows, the default) and "Compact" (20px commit rows) options, so that more commits can be displayed at once.
+* Remote branches are now labelled with a "remote" / `远程` hint in the Branches dropdown, making them easier to distinguish from local branches.
+* Right-clicking the Commit Table column headers is now discoverable via a tooltip that explains columns can be shown/hidden and the commit ordering changed.
+* Repositories without any commits now display an inline empty state with a Refresh action, instead of an error dialog.
+* Fixed the `aria-disabled` state of dialog actions when a dialog is opened with an initially empty reference input.
+
+## 1.32.3 - 2026-12-14
+* Added a loading skeleton to the Commit Table whilst the commits of a repository are being loaded.
+* Refined branch and tag labels: softer pill shape, high-contrast borders, ellipsis for very long names, and a subtle visual distinction for tags.
+* Tabular figures are now used for the Date and Commit columns, so that dates and hashes align neatly.
+* Dialog action buttons are now keyboard focusable (Tab / Enter / Space), have a visible focus ring, and expose `aria-disabled` when the primary action is unavailable.
+* The Find Widget's error message can now grow up to 320px, so that longer localised error messages are fully readable.
+* High contrast themes now use the theme's contrast border colour for table headers and buttons.
+
+## 1.32.2 - 2026-12-14
+* The controls bar and the Commit Table column headers are now sticky, so they remain visible whilst scrolling through commits.
+* Fixed the Chinese localisation of the "Uncommitted Changes" row in the Commit Table, which previously switched between English and Chinese depending on how the view was refreshed. It is now consistently displayed as `未提交更改（N）`.
+* The controls bar now uses a wrapping flex layout, so the repository and branch controls no longer crowd the action icons at narrow window widths.
+* Commit rows now have a subtle background transition, and the currently checked out / expanded commit has a coloured accent on the left of the Graph column.
+* Dialogs are now wider (420px forms, 440px content), providing more room for localised (e.g. Chinese) descriptions.
+* The operating system's "Reduce Motion" preference is now respected for loading spinners, commit flashing and the Find Widget transition.
+
+## 1.32.1 - 2026-12-10
+* Chinese (zh-CN) date formatting: dates in the Date column are now displayed as "今天" (Today), "昨天" (Yesterday) or `YYYY年M月D日`, relative times are shown in Chinese, and Chinese long dates are displayed in the Commit Details View and Tag Details View.
+* Completed the Simplified Chinese (zh-CN) localisation: the Settings Widget notes, dialogs, tooltips, the Find Widget position / match count / error messages, the signature status, file change tooltips, the Fetch button, the status bar tooltip, the Command Palette quick picks, and the `enumDescriptions` of configuration settings.
+* Fixed the language setting description in the English `package.nls.json`, which incorrectly contained Chinese text.
+* Improved the robustness of localisation: translation phrases are now replaced longest-phrase-first, the translation cache is now bounded in size, and full-width question marks along with punctuation spacing have been corrected.
+* Accessibility: table headers now use `scope="col"`, and icon-only controls now have an `aria-label`.
+* The Date column is now wider, so that Chinese date strings are fully displayed.
+
 ## 1.30.0 - 2021-04-05
 * #395 Added a "Force Fetch" option onto the "Fetch into Local Branch" Dialog, allowing any local branch (that's not checked out) to be reset to the remote branch. This dialog is accessed via the Remote Branch Context Menu.
 * #457 New "View Diff with Working File" action on the File Context Menu in the Commit Details View.

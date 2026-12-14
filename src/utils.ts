@@ -167,7 +167,21 @@ export function getRelativeTimeDiff(unixTimestamp: number) {
 		diff /= 31557600;
 	}
 	diff = Math.round(diff);
+	if (getConfig().language === 'zh-CN') {
+		const units: { [unit: string]: string } = { second: '秒', minute: '分钟', hour: '小时', day: '天', week: '周', month: '个月', year: '年' };
+		return diff <= 0 ? '刚刚' : diff + ' ' + units[unit] + '前';
+	}
 	return diff + ' ' + unit + (diff !== 1 ? 's' : '') + ' ago';
+}
+
+/**
+ * Localize a value that is displayed to the user.
+ * @param en The English value.
+ * @param zh The Simplified Chinese value.
+ * @returns The localized value.
+ */
+export function localize(en: string, zh: string) {
+	return getConfig().language === 'zh-CN' ? zh : en;
 }
 
 /**
@@ -258,8 +272,8 @@ export function getSortedRepositoryPaths(repos: GitRepoSet, order: RepoDropdownO
 export function archive(repo: string, ref: string, dataSource: DataSource): Thenable<ErrorInfo> {
 	return vscode.window.showSaveDialog({
 		defaultUri: vscode.Uri.file(repo),
-		saveLabel: 'Create Archive',
-		filters: { 'TAR Archive': ['tar'], 'ZIP Archive': ['zip'] }
+		saveLabel: localize('Create Archive', '创建归档'),
+		filters: { [localize('TAR Archive', 'TAR 归档')]: ['tar'], [localize('ZIP Archive', 'ZIP 归档')]: ['zip'] }
 	}).then(
 		(uri) => {
 			if (uri) {
@@ -267,13 +281,13 @@ export function archive(repo: string, ref: string, dataSource: DataSource): Then
 				if (extension === 'tar' || extension === 'zip') {
 					return dataSource.archive(repo, ref, uri.fsPath, extension);
 				} else {
-					return 'Invalid file extension "*.' + extension + '". The archive file must have a *.tar or *.zip extension.';
+					return localize('Invalid file extension "*.' + extension + '". The archive file must have a *.tar or *.zip extension.', '无效的文件扩展名 "*.' + extension + '"。归档文件必须使用 *.tar 或 *.zip 扩展名。');
 				}
 			} else {
-				return 'No file name was provided for the archive.';
+				return localize('No file name was provided for the archive.', '未提供归档文件名。');
 			}
 		},
-		() => 'Visual Studio Code was unable to display the save dialog.'
+		() => localize('Visual Studio Code was unable to display the save dialog.', 'Visual Studio Code 无法显示保存对话框。')
 	);
 }
 
@@ -297,7 +311,7 @@ export function copyFilePathToClipboard(repo: string, filePath: string, absolute
 export function copyToClipboard(text: string): Thenable<ErrorInfo> {
 	return vscode.env.clipboard.writeText(text).then(
 		() => null,
-		() => 'Visual Studio Code was unable to write to the Clipboard.'
+		() => localize('Visual Studio Code was unable to write to the Clipboard.', 'Visual Studio Code 无法写入剪贴板。')
 	);
 }
 
@@ -345,7 +359,7 @@ export function createPullRequest(config: PullRequestConfig, sourceOwner: string
 export function openExtensionSettings(): Thenable<ErrorInfo> {
 	return vscode.commands.executeCommand('workbench.action.openSettings', '@ext:linxi.git-graph').then(
 		() => null,
-		() => 'Visual Studio Code was unable to open the Git Graph Extension Settings.'
+		() => localize('Visual Studio Code was unable to open the Git Graph Extension Settings.', 'Visual Studio Code 无法打开 Git Graph 扩展设置。')
 	);
 }
 
@@ -356,7 +370,7 @@ export function openExtensionSettings(): Thenable<ErrorInfo> {
  * @returns A promise resolving to the ErrorInfo of the executed command.
  */
 export function openExternalUrl(url: string, type: string = 'External URL'): Thenable<ErrorInfo> {
-	const getErrorMessage = () => 'Visual Studio Code was unable to open the ' + type + ': ' + url;
+	const getErrorMessage = () => localize('Visual Studio Code was unable to open the ' + type + ': ' + url, 'Visual Studio Code 无法打开 ' + type + '：' + url);
 	try {
 		return vscode.env.openExternal(vscode.Uri.parse(url)).then(
 			(success) => success ? null : getErrorMessage(),
@@ -398,10 +412,10 @@ export async function openFile(repo: string, filePath: string, hash: string | nu
 			viewColumn: viewColumn === null ? getConfig().openNewTabEditorGroup : viewColumn
 		}).then(
 			() => null,
-			() => 'Visual Studio Code was unable to open ' + newFilePath + '.'
+			() => localize('Visual Studio Code was unable to open ' + newFilePath + '.', 'Visual Studio Code 无法打开 ' + newFilePath + '。')
 		);
 	} else {
-		return 'The file ' + newFilePath + ' doesn\'t currently exist in this repository.';
+		return localize('The file ' + newFilePath + ' doesn\'t currently exist in this repository.', '文件 ' + newFilePath + ' 当前不存在于该仓库中。');
 	}
 }
 
@@ -431,7 +445,7 @@ export function viewDiff(repo: string, fromHash: string, toHash: string, oldFile
 			viewColumn: getConfig().openNewTabEditorGroup
 		}).then(
 			() => null,
-			() => 'Visual Studio Code was unable to load the diff editor for ' + newFilePath + '.'
+			() => localize('Visual Studio Code was unable to load the diff editor for ' + newFilePath + '.', 'Visual Studio Code 无法为 ' + newFilePath + ' 加载差异编辑器。')
 		);
 	} else {
 		return openFile(repo, newFilePath);
@@ -482,7 +496,7 @@ export function viewFileAtRevision(repo: string, hash: string, filePath: string)
 		viewColumn: getConfig().openNewTabEditorGroup
 	}).then(
 		() => null,
-		() => 'Visual Studio Code was unable to open ' + filePath + ' at commit ' + abbrevCommit(hash) + '.'
+		() => localize('Visual Studio Code was unable to open ' + filePath + ' at commit ' + abbrevCommit(hash) + '.', 'Visual Studio Code 无法打开提交 ' + abbrevCommit(hash) + ' 中的 ' + filePath + '。')
 	);
 }
 
@@ -493,7 +507,7 @@ export function viewFileAtRevision(repo: string, hash: string, filePath: string)
 export function viewScm(): Thenable<ErrorInfo> {
 	return vscode.commands.executeCommand('workbench.view.scm').then(
 		() => null,
-		() => 'Visual Studio Code was unable to open the Source Control View.'
+		() => localize('Visual Studio Code was unable to open the Source Control View.', 'Visual Studio Code 无法打开源代码管理视图。')
 	);
 }
 

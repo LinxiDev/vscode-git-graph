@@ -342,7 +342,19 @@ const I18N_ZH_CN: { [text: string]: string } = {
 	'Fetch from Remote': '从远程获取',
 	'Prune Remote': '清理远程',
 	'Edit Remote': '编辑远程',
-	'Delete Remote': '删除远程'
+	'Delete Remote': '删除远程',
+	'?': '？',
+	'show': '显示',
+	'hide': '隐藏',
+	'globally': '全局',
+	'locally': '本地',
+	'Only applies when showing all branches.': '仅在显示所有分支时适用。',
+	'Instead of following all parents of commits, only follow the first parent when discovering the commits to load.': '不跟随提交的所有父提交，而是在查找要加载的提交时仅跟随第一个父提交。',
+	'There are no remotes configured for this repository.': '此仓库未配置任何远程。',
+	'Configure the branches that are initially shown when this repository is loaded in the Git Graph View.': '配置在 Git Graph 视图中加载此仓库时最初显示的分支。',
+	'Note: When "Checked Out Branch" is Disabled, and no "Specific Branches" are selected, all branches will be shown.': '注意：当禁用"已签出分支"且未选择任何"指定分支"时，将显示所有分支。',
+	'The prefilled Issue Regex was detected in commit messages in this repository. Review and/or correct it if necessary.': '预填的议题正则在当前仓库的提交消息中被检测到，如有必要请检查或修正。',
+	'The tag': '标签'
 };
 
 const I18N_ZH_CN_REPLACEMENTS: ReadonlyArray<[string, string]> = [
@@ -655,26 +667,60 @@ const I18N_ZH_CN_REPLACEMENTS: ReadonlyArray<[string, string]> = [
 	['additions', '新增'],
 	['deletion', '删除'],
 	['deletions', '删除'],
-	['Jan', '1月'],
-	['Feb', '2月'],
-	['Mar', '3月'],
-	['Apr', '4月'],
-	['May', '5月'],
-	['Jun', '6月'],
-	['Jul', '7月'],
-	['Aug', '8月'],
-	['Sep', '9月'],
-	['Oct', '10月'],
-	['Nov', '11月'],
-	['Dec', '12月'],
+	['Unable to Checkout Branch & Pull Changes', '无法签出分支并拉取更改'],
+	['Checking out Branch & Pulling Changes', '正在签出分支并拉取更改'],
+	['Unable to Merge Remote-tracking Branch', '无法合并远程跟踪分支'],
+	['Unable to Merge Branch', '无法合并分支'],
+	['Unable to Merge Commit', '无法合并提交'],
+	['Unable to Rebase current branch on Remote-tracking Branch', '无法将当前分支变基到远程跟踪分支'],
+	['Unable to Rebase current branch on Branch', '无法将当前分支变基到分支'],
+	['Unable to Rebase current branch on Commit', '无法将当前分支变基到提交'],
+	['Delete this branch on the remotes', '同时在远程删除这些分支'],
+	['This branch is on the remotes', '这些分支位于远程'],
+	[' to ', ' 到 '],
+	['Glob: ', '通配符：'],
+	['The tag ', '标签 '],
+	[' is on a commit that isn\'t on any known branch on the remotes', ' 位于一个不在任何远程已知分支上的提交'],
+	['Would you like to proceed to push the tag to the remotes', '是否仍要将标签推送到远程'],
+	['Would you like to proceed to push the tag to the remote', '是否仍要将标签推送到远程'],
+	['The following example links ', '以下示例将 '],
+	[' in commit messages to ', ' 在提交消息中链接到 '],
+	['Valid Signature', '有效签名'],
+	['Good Signature with Unknown Validity', '签名良好但有效性未知'],
+	['Good Signature that has Expired', '签名良好但已过期'],
+	['Good Signature made by an Expired Key', '签名良好但密钥已过期'],
+	['Good Signature made by a Revoked Key', '签名良好但密钥已吊销'],
+	['Signature could not be checked', '无法检查签名'],
+	['Bad Signature', '错误签名'],
+	[' (this is a binary file)', '（这是一个二进制文件）'],
+	[' (Local)', '（本地）'],
+	[' (Global)', '（全局）'],
+	['<Unknown>', '<未知>'],
+	['Fetch & Prune from Remote(s)', '从远程（可多个）获取并清理'],
+	['Fetch from Remote(s)', '从远程（可多个）获取'],
+	['to commit', '到提交'],
+	['into the local branch', '到本地分支'],
+	['into', '到'],
+	['is on a commit that isn\'t on any known branch on the remotes', '位于一个不在任何远程已知分支上的提交'],
+	['is on a commit that isn\'t on any known branch on the remote', '位于一个不在远程任何已知分支上的提交'],
+	['The following example links', '以下示例将'],
+	['in commit messages to', '在提交消息中链接到'],
+	['(the current branch)', '（当前分支）'],
 	['Unable to', '无法']
 ];
+
+const I18N_ZH_CN_REPLACEMENTS_SORTED = I18N_ZH_CN_REPLACEMENTS.slice().sort((a, b) => b[0].length - a[0].length);
+const I18N_CACHE = new Map<string, string>();
+const I18N_CACHE_MAX_SIZE = 5000;
 
 let i18nObserver: MutationObserver | null = null;
 
 function initialiseLocalization() {
 	if (!isChineseLanguage()) return;
 
+	if (document.body) {
+		document.body.classList.add('i18n-zh-cn');
+	}
 	refreshLocalization(document.documentElement);
 	if (i18nObserver === null && document.body) {
 		i18nObserver = new MutationObserver((mutations) => {
@@ -705,6 +751,15 @@ function refreshLocalization(root: Node) {
 
 function isChineseLanguage() {
 	return initialState.config.language === 'zh-CN';
+}
+
+/**
+ * Localize a piece of plain text (only when the user is using the Chinese language).
+ * @param value The text to localize.
+ * @returns The localized text.
+ */
+function localizeText(value: string) {
+	return isChineseLanguage() ? translateText(value) : value;
 }
 
 function localizeNode(node: Node) {
@@ -759,7 +814,7 @@ function translateTextPreservingWhitespace(value: string) {
 	if (trimmed === '') return value;
 
 	const translated = translateText(trimmed);
-	return translated === trimmed ? value : value.replace(trimmed, translated);
+	return translated === trimmed ? value : value.replace(trimmed, translated).replace(/[ \t]+([，。！？：；、])/g, '$1');
 }
 
 function translateText(value: string) {
@@ -775,17 +830,33 @@ function translateText(value: string) {
 		}
 	}
 
-	let translated = value;
-	for (let i = 0; i < I18N_ZH_CN_REPLACEMENTS.length; i++) {
-		translated = translated.split(I18N_ZH_CN_REPLACEMENTS[i][0]).join(I18N_ZH_CN_REPLACEMENTS[i][1]);
-	}
-	return translated;
+	return applyTranslations(value);
 }
 
 function translateHtml(html: string) {
-	let translated = html;
-	for (let i = 0; i < I18N_ZH_CN_REPLACEMENTS.length; i++) {
-		translated = translated.split(I18N_ZH_CN_REPLACEMENTS[i][0]).join(I18N_ZH_CN_REPLACEMENTS[i][1]);
+	const exact = I18N_ZH_CN[html];
+	return typeof exact === 'string' ? exact : applyTranslations(html);
+}
+
+/**
+ * Apply the translation replacements to a string. Replacements are applied longest first, so that more specific
+ * phrases are always translated before shorter phrases that they contain.
+ * @param value The string to translate.
+ * @returns The translated string.
+ */
+function applyTranslations(value: string) {
+	const cached = I18N_CACHE.get(value);
+	if (typeof cached === 'string') return cached;
+
+	let translated = value;
+	for (let i = 0; i < I18N_ZH_CN_REPLACEMENTS_SORTED.length; i++) {
+		const from = I18N_ZH_CN_REPLACEMENTS_SORTED[i][0];
+		if (translated.indexOf(from) > -1) {
+			translated = translated.split(from).join(I18N_ZH_CN_REPLACEMENTS_SORTED[i][1]);
+		}
 	}
+
+	if (I18N_CACHE.size >= I18N_CACHE_MAX_SIZE) I18N_CACHE.clear();
+	I18N_CACHE.set(value, translated);
 	return translated;
 }

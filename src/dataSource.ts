@@ -7,7 +7,7 @@ import { AskpassEnvironment, AskpassManager } from './askpass/askpassManager';
 import { getConfig } from './config';
 import { Logger } from './logger';
 import { CommitOrdering, DateType, DeepWriteable, ErrorInfo, ErrorInfoExtensionPrefix, GitCommit, GitCommitDetails, GitCommitStash, GitConfigLocation, GitFileChange, GitFileStatus, GitPushBranchMode, GitRepoConfig, GitRepoConfigBranches, GitResetMode, GitSignature, GitSignatureStatus, GitStash, GitTagDetails, MergeActionOn, RebaseActionOn, SquashMessageFormat, TagType, Writeable } from './types';
-import { GitExecutable, GitVersionRequirement, UNABLE_TO_FIND_GIT_MSG, UNCOMMITTED, abbrevCommit, constructIncompatibleGitVersionMessage, doesVersionMeetRequirement, getPathFromStr, getPathFromUri, openGitTerminal, pathWithTrailingSlash, realpath, resolveSpawnOutput, showErrorMessage } from './utils';
+import { GitExecutable, GitVersionRequirement, UNABLE_TO_FIND_GIT_MSG, UNCOMMITTED, abbrevCommit, constructIncompatibleGitVersionMessage, doesVersionMeetRequirement, getPathFromStr, getPathFromUri, localize, openGitTerminal, pathWithTrailingSlash, realpath, resolveSpawnOutput, showErrorMessage } from './utils';
 import { Disposable } from './utils/disposable';
 import { Event } from './utils/event';
 
@@ -16,6 +16,14 @@ const EOL_REGEX = /\r\n|\r|\n/g;
 const INVALID_BRANCH_REGEXP = /^\(.* .*\)$/;
 const REMOTE_HEAD_BRANCH_REGEXP = /^remotes\/.*\/HEAD$/;
 const GIT_LOG_SEPARATOR = 'XX7Nal-YARtTpjCikii9nJxER19D6diSyk-AWkPb';
+
+/**
+ * Get the localized message stating that a Git executable could not be found.
+ * @returns The localized error message.
+ */
+function getUnableToFindGitMsg() {
+	return localize(UNABLE_TO_FIND_GIT_MSG, '无法找到 Git 可执行文件。请将 Visual Studio Code 设置 "git.path" 设置为现有 Git 可执行文件的路径和文件名，或安装 Git 并重启 Visual Studio Code。');
+}
 
 export const enum GitConfigKey {
 	DiffGuiTool = 'diff.guitool',
@@ -751,7 +759,7 @@ export class DataSource extends Disposable {
 		}
 		if (pruneTags) {
 			if (!prune) {
-				return Promise.resolve('In order to Prune Tags, pruning must also be enabled when fetching from ' + (remote !== null ? 'a remote' : 'remote(s)') + '.');
+				return Promise.resolve(localize('In order to Prune Tags, pruning must also be enabled when fetching from ' + (remote !== null ? 'a remote' : 'remote(s)') + '.', '要清理标签，获取时也必须启用清理（' + (remote !== null ? '远程' : '远程（可多个）') + '）。'));
 			} else if (this.gitExecutable !== null && !doesVersionMeetRequirement(this.gitExecutable.version, GitVersionRequirement.FetchAndPruneTags)) {
 				return Promise.resolve(constructIncompatibleGitVersionMessage(this.gitExecutable, GitVersionRequirement.FetchAndPruneTags, 'pruning tags when fetching'));
 			}
@@ -790,7 +798,7 @@ export class DataSource extends Disposable {
 	 */
 	public async pushBranchToMultipleRemotes(repo: string, branchName: string, remotes: string[], setUpstream: boolean, mode: GitPushBranchMode): Promise<ErrorInfo[]> {
 		if (remotes.length === 0) {
-			return ['No remote(s) were specified to push the branch ' + branchName + ' to.'];
+			return [localize('No remote(s) were specified to push the branch ' + branchName + ' to.', '未指定要将分支 ' + branchName + ' 推送到的远程。')];
 		}
 
 		const results: ErrorInfo[] = [];
@@ -813,7 +821,7 @@ export class DataSource extends Disposable {
 	 */
 	public async pushTag(repo: string, tagName: string, remotes: string[], commitHash: string, skipRemoteCheck: boolean): Promise<ErrorInfo[]> {
 		if (remotes.length === 0) {
-			return ['No remote(s) were specified to push the tag ' + tagName + ' to.'];
+			return [localize('No remote(s) were specified to push the tag ' + tagName + ' to.', '未指定要将标签 ' + tagName + ' 推送到的远程。')];
 		}
 
 		if (!skipRemoteCheck) {
@@ -901,7 +909,7 @@ export class DataSource extends Disposable {
 		let remoteStatus = await this.runGitCommand(['push', remote, '--delete', branchName], repo);
 		if (remoteStatus !== null && (new RegExp('remote ref does not exist', 'i')).test(remoteStatus)) {
 			let trackingBranchStatus = await this.runGitCommand(['branch', '-d', '-r', remote + '/' + branchName], repo);
-			return trackingBranchStatus === null ? null : 'Branch does not exist on the remote, deleting the remote tracking branch ' + remote + '/' + branchName + '.\n' + trackingBranchStatus;
+			return trackingBranchStatus === null ? null : localize('Branch does not exist on the remote, deleting the remote tracking branch ' + remote + '/' + branchName + '.\n' + trackingBranchStatus, '远程上不存在该分支，正在删除远程跟踪分支 ' + remote + '/' + branchName + '。\n' + trackingBranchStatus);
 		}
 		return remoteStatus;
 	}
@@ -1238,7 +1246,7 @@ export class DataSource extends Disposable {
 	 */
 	public pushStash(repo: string, message: string, includeUntracked: boolean): Promise<ErrorInfo> {
 		if (this.gitExecutable === null) {
-			return Promise.resolve(UNABLE_TO_FIND_GIT_MSG);
+			return Promise.resolve(getUnableToFindGitMsg());
 		} else if (!doesVersionMeetRequirement(this.gitExecutable.version, GitVersionRequirement.PushStash)) {
 			return Promise.resolve(constructIncompatibleGitVersionMessage(this.gitExecutable, GitVersionRequirement.PushStash));
 		}
@@ -1263,7 +1271,7 @@ export class DataSource extends Disposable {
 	public openExternalDirDiff(repo: string, fromHash: string, toHash: string, isGui: boolean) {
 		return new Promise<ErrorInfo>((resolve) => {
 			if (this.gitExecutable === null) {
-				resolve(UNABLE_TO_FIND_GIT_MSG);
+				resolve(getUnableToFindGitMsg());
 			} else {
 				const args = ['difftool', '--dir-diff'];
 				if (isGui) {
@@ -1310,7 +1318,7 @@ export class DataSource extends Disposable {
 	public openGitTerminal(repo: string, command: string | null, name: string) {
 		return new Promise<ErrorInfo>((resolve) => {
 			if (this.gitExecutable === null) {
-				resolve(UNABLE_TO_FIND_GIT_MSG);
+				resolve(getUnableToFindGitMsg());
 			} else {
 				openGitTerminal(repo, this.gitExecutable.path, command, name);
 				setTimeout(() => resolve(null), 1000);
@@ -1417,7 +1425,7 @@ export class DataSource extends Disposable {
 					return {};
 				}
 			} else {
-				errorMessage = 'An unexpected error occurred while spawning the Git child process.';
+				errorMessage = localize('An unexpected error occurred while spawning the Git child process.', '启动 Git 子进程时发生意外错误。');
 			}
 			throw errorMessage;
 		});
@@ -1818,7 +1826,7 @@ export class DataSource extends Disposable {
 	private _spawnGit<T>(args: string[], repo: string, resolveValue: { (stdout: Buffer, stderr: string): T }, ignoreExitCode: boolean = false) {
 		return new Promise<T>((resolve, reject) => {
 			if (this.gitExecutable === null) {
-				return reject(UNABLE_TO_FIND_GIT_MSG);
+				return reject(getUnableToFindGitMsg());
 			}
 
 			resolveSpawnOutput(cp.spawn(this.gitExecutable.path, args, {

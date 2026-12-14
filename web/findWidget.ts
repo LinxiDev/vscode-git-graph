@@ -298,7 +298,7 @@ class FindWidget {
 					}
 				}
 				if (zeroLengthMatch) {
-					this.widgetElem.setAttribute(ATTR_ERROR, 'Cannot use a regular expression which has zero length matches');
+					this.widgetElem.setAttribute(ATTR_ERROR, isChineseLanguage() ? '不能使用可匹配空字符串的正则表达式' : 'Cannot use a regular expression which has zero length matches');
 					this.clearMatches();
 					this.matches = [];
 				}
@@ -366,7 +366,9 @@ class FindWidget {
 			this.matches[this.position].elem.classList.add(CLASS_FIND_CURRENT_COMMIT);
 			if (scrollToCommit) this.view.scrollToCommit(this.matches[position].hash, false);
 		}
-		this.positionElem.innerHTML = this.matches.length > 0 ? (this.position + 1) + ' of ' + this.matches.length : 'No Results';
+		this.positionElem.innerHTML = this.matches.length > 0
+			? (isChineseLanguage() ? (this.position + 1) + ' / ' + this.matches.length : (this.position + 1) + ' of ' + this.matches.length)
+			: 'No Results';
 		this.view.saveState();
 	}
 

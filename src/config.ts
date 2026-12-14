@@ -17,6 +17,7 @@ import {
 	GitGraphLanguageSetting,
 	GitResetMode,
 	GraphConfig,
+	GraphDensity,
 	GraphStyle,
 	GraphUncommittedChangesStyle,
 	KeybindingConfig,
@@ -168,6 +169,15 @@ class Config {
 		} else {
 			return { author: true, commit: true, date: true };
 		}
+	}
+
+	/**
+	 * Get the density of the Git Graph View from the Extension Settings.
+	 */
+	get density(): GraphDensity {
+		return this.config.get<string>('view.density', 'Comfortable') === 'Compact'
+			? GraphDensity.Compact
+			: GraphDensity.Comfortable;
 	}
 
 	/**
